@@ -1,0 +1,189 @@
+//
+//  WindowObserver.swift
+//  winman
+//
+//  Created by James M. Pridgen on 12/18/17.
+//  Copyright © 2017 jmpridgen. All rights reserved.
+//
+
+import Cocoa
+
+class WindowObserver: NSObject {
+
+    private let overlayPanel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 0, height: 0),
+                                       styleMask: .borderless,
+                                       backing: .buffered,
+                                       defer: true)
+    private var windowDidMoveObserver: AXObserver?
+    private var windowMoving = false
+    private var mouseDown = false
+
+    override init() {
+        super.init()
+        NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { incomingEvent in
+            self.handleMouseDown(incomingEvent)
+        }
+        NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged) { incomingEvent in
+            self.handleMouseDragged(incomingEvent)
+        }
+
+        NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { incomingEvent in
+            self.handleMouseUp(incomingEvent)
+        }
+
+        addApplicationChangedObserver()
+        addFocusedWindowChangedObserver()
+        initializeOverlayPanel()
+    }
+
+    private func addApplicationChangedObserver() {
+        let workspace = NSWorkspace.shared
+        workspace.notificationCenter.addObserver(self,
+                                                 selector: #selector(handleWorkspaceNotification),
+                                                 name: nil,
+                                                 object: workspace)
+    }
+
+    private func addFocusedWindowChangedObserver() {
+        for myApp in NSWorkspace.shared.runningApplications where myApp.isActive {
+            let myAppRef = AXUIElementCreateApplication(myApp.processIdentifier)
+            var windowList: CFArray?
+            AXUIElementCopyAttributeValues(myAppRef, kAXWindowsAttribute as CFString, 0, 99999, &windowList)
+            guard let windows = windowList as? [AXUIElement] else { continue }
+            for windowRef in windows {
+                //Determine whether window is mainwindow
+                var isMainRef: CFTypeRef?
+                AXUIElementCopyAttributeValue(windowRef, kAXMainAttribute as CFString, &isMainRef)
+
+                guard let isMain = isMainRef as? Bool else { continue }
+                if isMain {
+                    let myPid = myApp.processIdentifier
+
+                    var observer: AXObserver?
+                    AXObserverCreate(myPid, windowDidMoveCallback, &observer)
+                    guard let observer else { continue }
+                    AXObserverAddNotification(observer, myAppRef, kAXWindowMovedNotification as CFString, Unmanaged.passUnretained(self).toOpaque())
+                    CFRunLoopAddSource(RunLoop.current.getCFRunLoop(), AXObserverGetRunLoopSource(observer), .commonModes)
+
+                    // Stop the previous observer before replacing it, so only one is ever active.
+                    if let previousObserver = windowDidMoveObserver {
+                        CFRunLoopRemoveSource(RunLoop.current.getCFRunLoop(), AXObserverGetRunLoopSource(previousObserver), .commonModes)
+                    }
+                    windowDidMoveObserver = observer
+                }
+            }
+        }
+    }
+
+    private func initializeOverlayPanel() {
+        overlayPanel.isReleasedWhenClosed = false
+        overlayPanel.hidesOnDeactivate = false
+        overlayPanel.isFloatingPanel = true
+        overlayPanel.backgroundColor = NSColor(red: 52.0/255, green: 152.0/255, blue: 219.0/255, alpha: 1.0)
+        overlayPanel.alphaValue = 0.6
+
+        overlayPanel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) - 1)
+        overlayPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        overlayPanel.orderFront(nil)
+    }
+
+    private func handleMouseDown(_ event: NSEvent) {
+        mouseDown = true
+    }
+
+    private func handleMouseUp(_ event: NSEvent) {
+        if windowMoving {
+            let mouseLocation = event.locationInWindow
+            let myScreen = getScreenFromEventLocation(mouseLocation)
+            let myScreenFrame = myScreen?.frame ?? .zero
+
+            if mouseIsOnLeft(mouseLocation, myScreenFrame) {
+                WindowResizer.leftSide()
+            } else if mouseIsOnRight(mouseLocation, myScreenFrame) {
+                WindowResizer.rightSide()
+            } else if mouseIsOnFullScreen(mouseLocation, myScreenFrame) {
+                WindowResizer.fullScreen()
+            }
+        }
+        overlayPanel.setIsVisible(false)
+        mouseDown = false
+        windowMoving = false
+    }
+
+    private func handleMouseDragged(_ incomingEvent: NSEvent) {
+
+        let mouseLocation = incomingEvent.locationInWindow
+        if windowMoving {
+            let myScreen = getScreenFromEventLocation(mouseLocation)
+            let myScreenFrame = myScreen?.frame ?? .zero
+            if mouseIsOnLeft(mouseLocation, myScreenFrame) {
+                if !overlayPanel.isVisible || overlayPanel.screen !== myScreen {
+                    let panelSize = NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
+                    overlayPanel.setFrame(panelSize, display: true)
+                    overlayPanel.setIsVisible(true)
+                }
+            } else if mouseIsOnRight(mouseLocation, myScreenFrame) {
+                if !overlayPanel.isVisible || overlayPanel.screen !== myScreen {
+                    let panelSize = NSRect(x: myScreenFrame.origin.x + myScreenFrame.size.width / 2, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
+                    overlayPanel.setFrame(panelSize, display: true)
+                    overlayPanel.setIsVisible(true)
+                }
+            } else if mouseIsOnFullScreen(mouseLocation, myScreenFrame) {
+                if !overlayPanel.isVisible || overlayPanel.screen !== myScreen {
+                    let panelSize = NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width, height: myScreenFrame.size.height)
+                    overlayPanel.setFrame(panelSize, display: true)
+                    overlayPanel.setIsVisible(true)
+                }
+            }
+            else {
+                overlayPanel.setIsVisible(false)
+            }
+        }
+    }
+
+    @objc private func handleWorkspaceNotification() {
+        addFocusedWindowChangedObserver()
+    }
+
+    fileprivate func handleWindowMoved(_ notification: CFString) {
+        if mouseDown {
+            windowMoving = true
+        }
+        else {
+            windowMoving = false
+        }
+    }
+}
+
+private func mouseIsOnLeft(_ mouseLocation: NSPoint, _ myScreenFrame: CGRect) -> Bool {
+    let rectangleToCheck = CGRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: 100, height: myScreenFrame.size.height)
+    return rectangleToCheck.contains(mouseLocation)
+}
+
+private func mouseIsOnRight(_ mouseLocation: NSPoint, _ myScreenFrame: CGRect) -> Bool {
+    let rectangleToCheck = CGRect(x: myScreenFrame.origin.x + myScreenFrame.size.width - 100, y: myScreenFrame.origin.y, width: 100, height: myScreenFrame.size.height)
+    return rectangleToCheck.contains(mouseLocation)
+}
+
+private func mouseIsOnFullScreen(_ mouseLocation: NSPoint, _ myScreenFrame: CGRect) -> Bool {
+    let rectangleToCheck = CGRect(x: myScreenFrame.origin.x + myScreenFrame.size.width / 2 - 100, y: myScreenFrame.origin.y + myScreenFrame.size.height - 100, width: 200, height: 100)
+    return rectangleToCheck.contains(mouseLocation)
+}
+
+private func windowDidMoveCallback(_ observer: AXObserver, _ elementRef: AXUIElement, _ notification: CFString, _ refcon: UnsafeMutableRawPointer?) {
+    guard let refcon else { return }
+    let windowObserver = Unmanaged<WindowObserver>.fromOpaque(refcon).takeUnretainedValue()
+    windowObserver.handleWindowMoved(notification)
+}
+
+// find out which screen the event occurred in
+private func getScreenFromEventLocation(_ mouseLocation: NSPoint) -> NSScreen? {
+    for screen in NSScreen.screens {
+        let isPointInsideScreen = screen.frame.contains(mouseLocation)
+        if isPointInsideScreen {
+            return screen
+        }
+    }
+    // if we can't find the screen, just return the main screen
+    return NSScreen.main
+}
