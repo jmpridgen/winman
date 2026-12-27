@@ -85,8 +85,12 @@ class WindowObserver: NSObject {
         overlayPanel.isReleasedWhenClosed = false
         overlayPanel.hidesOnDeactivate = false
         overlayPanel.isFloatingPanel = true
-        overlayPanel.backgroundColor = NSColor(red: 52.0/255, green: 152.0/255, blue: 219.0/255, alpha: 1.0)
-        overlayPanel.alphaValue = 0.6
+        // The panel itself is invisible; its content view draws the rounded overlay.
+        overlayPanel.backgroundColor = .clear
+        overlayPanel.isOpaque = false
+        overlayPanel.hasShadow = false
+        overlayPanel.ignoresMouseEvents = true
+        overlayPanel.contentView = makeOverlayView()
 
         overlayPanel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) - 1)
         overlayPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -135,10 +139,19 @@ class WindowObserver: NSObject {
         guard let zone else { return }
 
         // Wait before showing the overlay, so brief passes through a zone are ignored.
-        let panelSize = overlayFrame(for: zone, in: myScreenFrame)
+        // The menu bar is the strip between the screen's top and the top of its visible area.
+        let menuBarHeight = myScreen.map { $0.frame.maxY - $0.visibleFrame.maxY } ?? 0
+        let panelSize = overlayFrame(for: zone, in: myScreenFrame, menuBarHeight: menuBarHeight)
         let timer = Timer(timeInterval: WindowObserver.overlayDelay, repeats: false) { [weak self] _ in
-            self?.overlayPanel.setFrame(panelSize, display: true)
-            self?.overlayPanel.setIsVisible(true)
+            guard let overlayPanel = self?.overlayPanel else { return }
+            overlayPanel.setFrame(panelSize, display: true)
+            // Fade in rather than appearing all at once.
+            overlayPanel.alphaValue = 0
+            overlayPanel.setIsVisible(true)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.12
+                overlayPanel.animator().alphaValue = 1
+            }
         }
         RunLoop.main.add(timer, forMode: .common)
         overlayTimer = timer
@@ -150,15 +163,20 @@ class WindowObserver: NSObject {
         overlayPanel.setIsVisible(false)
     }
 
-    private func overlayFrame(for zone: DropZone, in myScreenFrame: CGRect) -> NSRect {
+    private func overlayFrame(for zone: DropZone, in myScreenFrame: CGRect, menuBarHeight: CGFloat) -> NSRect {
+        var frame: NSRect
         switch zone {
         case .left:
-            return NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
+            frame = NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
         case .right:
-            return NSRect(x: myScreenFrame.origin.x + myScreenFrame.size.width / 2, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
+            frame = NSRect(x: myScreenFrame.origin.x + myScreenFrame.size.width / 2, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
         case .fullScreen:
-            return NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width, height: myScreenFrame.size.height)
+            frame = NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width, height: myScreenFrame.size.height)
         }
+        // Keep the overlay below the menu bar. Screen coordinates start at the
+        // bottom, so trimming the height moves the top edge down.
+        frame.size.height -= menuBarHeight
+        return frame
     }
 
     @objc private func handleWorkspaceNotification() {
@@ -179,6 +197,58 @@ class WindowObserver: NSObject {
             windowMoving = false
         }
     }
+}
+
+// The overlay's look: a rounded shape inset from the screen edges, tinted
+// winman's blue, with a thin border. Liquid Glass on macOS 26 and later,
+// a blue gradient on older versions.
+private let overlayBlue = NSColor(red: 52.0/255, green: 152.0/255, blue: 219.0/255, alpha: 1.0)
+private let overlayInset: CGFloat = 6
+private let overlayCornerRadius: CGFloat = 22
+
+private func makeOverlayView() -> NSView {
+    let container = NSView()
+
+    let border = NSView()
+    border.wantsLayer = true
+    border.layer?.cornerRadius = overlayCornerRadius
+    border.layer?.borderWidth = 2
+    border.layer?.borderColor = overlayBlue.withAlphaComponent(0.9).cgColor
+
+    let shape: NSView
+    if #available(macOS 26.0, *) {
+        let glass = NSGlassEffectView()
+        glass.style = .clear
+        glass.cornerRadius = overlayCornerRadius
+        glass.tintColor = overlayBlue.withAlphaComponent(0.35)
+        shape = glass
+    } else {
+        // A layer-hosting view: the gradient layer resizes with the view.
+        let gradient = CAGradientLayer()
+        gradient.colors = [overlayBlue.withAlphaComponent(0.55).cgColor,
+                           overlayBlue.withAlphaComponent(0.30).cgColor]
+        gradient.cornerRadius = overlayCornerRadius
+        let gradientView = NSView()
+        gradientView.layer = gradient
+        gradientView.wantsLayer = true
+        shape = gradientView
+    }
+
+    // The border is added after the shape, so it draws on top of it.
+    pin(shape, inside: container, inset: overlayInset)
+    pin(border, inside: container, inset: overlayInset)
+    return container
+}
+
+private func pin(_ view: NSView, inside container: NSView, inset: CGFloat) {
+    view.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(view)
+    NSLayoutConstraint.activate([
+        view.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: inset),
+        view.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -inset),
+        view.topAnchor.constraint(equalTo: container.topAnchor, constant: inset),
+        view.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -inset),
+    ])
 }
 
 private enum DropZone {
