@@ -165,7 +165,13 @@ class WindowObserver: NSObject {
         addFocusedWindowChangedObserver()
     }
 
-    fileprivate func handleWindowMoved(_ notification: CFString) {
+    fileprivate func handleWindowMoved(_ element: AXUIElement) {
+        // Only count moves of the app's main window, which is the window that gets
+        // resized. Apps like Fusion 360 also report moves of their dialogs and palettes.
+        var isMainRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXMainAttribute as CFString, &isMainRef)
+        guard (isMainRef as? Bool) == true else { return }
+
         if mouseDown {
             windowMoving = true
         }
@@ -208,7 +214,7 @@ private func mouseIsOnFullScreen(_ mouseLocation: NSPoint, _ myScreenFrame: CGRe
 private func windowDidMoveCallback(_ observer: AXObserver, _ elementRef: AXUIElement, _ notification: CFString, _ refcon: UnsafeMutableRawPointer?) {
     guard let refcon else { return }
     let windowObserver = Unmanaged<WindowObserver>.fromOpaque(refcon).takeUnretainedValue()
-    windowObserver.handleWindowMoved(notification)
+    windowObserver.handleWindowMoved(elementRef)
 }
 
 // find out which screen the event occurred in
