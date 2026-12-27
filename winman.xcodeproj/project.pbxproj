@@ -74,6 +74,7 @@
 				5087251F1FE091E1004EC61F /* Sources */,
 				508725201FE091E1004EC61F /* Frameworks */,
 				508725211FE091E1004EC61F /* Resources */,
+				50C0B1D02F00000000000001 /* Set Build Number */,
 			);
 			buildRules = (
 			);
@@ -127,6 +128,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		50C0B1D02F00000000000001 /* Set Build Number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Set Build Number";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Use the git commit count as the build number (CFBundleVersion).\nif build_number=$(git -C \"$SRCROOT\" rev-list --count HEAD 2>/dev/null); then\n  /usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $build_number\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		5087251F1FE091E1004EC61F /* Sources */ = {
@@ -262,9 +286,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				SWIFT_VERSION = 5.0;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 25XDPBTB28;
 				INFOPLIST_FILE = winman/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jmpridgen.winman;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
@@ -278,9 +304,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				SWIFT_VERSION = 5.0;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 25XDPBTB28;
 				INFOPLIST_FILE = winman/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jmpridgen.winman;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
