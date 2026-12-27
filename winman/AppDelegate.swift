@@ -38,12 +38,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func createStatusBarMenu() -> NSMenu {
         let menu = NSMenu()
 
-        // Show the version and build number, e.g. "winman 1.2.0 (build 10)".
+        // Show the version, e.g. "winman 1.2.0". Debug builds also show the
+        // build number, e.g. "winman 1.2.0 (build 17)", to tell test builds apart.
         // With no action set, the menu shows it grayed out.
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        var title = "winman \(version)"
+        #if DEBUG
         let build = info?["CFBundleVersion"] as? String ?? "?"
-        menu.addItem(NSMenuItem(title: "winman \(version) (build \(build))", action: nil, keyEquivalent: ""))
+        title += " (build \(build))"
+        #endif
+        menu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
 
 //        let settingsMenuItem = NSMenuItem(title: "Settings", action: #selector(handleSettingsClick), keyEquivalent: "")
 //        settingsMenuItem.target = self
