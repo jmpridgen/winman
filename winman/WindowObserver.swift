@@ -18,6 +18,12 @@ class WindowObserver: NSObject {
     private var windowMoving = false
     private var mouseDown = false
 
+    // How long the cursor must stay in a drop zone before the overlay appears.
+    private static let overlayDelay: TimeInterval = 0.25
+    private var overlayTimer: Timer?
+    private var currentZone: DropZone?
+    private var currentZoneScreen: NSScreen?
+
     override init() {
         super.init()
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { incomingEvent in
@@ -92,20 +98,21 @@ class WindowObserver: NSObject {
     }
 
     private func handleMouseUp(_ event: NSEvent) {
-        if windowMoving {
-            let mouseLocation = event.locationInWindow
-            let myScreen = getScreenFromEventLocation(mouseLocation)
-            let myScreenFrame = myScreen?.frame ?? .zero
-
-            if mouseIsOnLeft(mouseLocation, myScreenFrame) {
+        // Only resize when the overlay is showing, so a click that happens to
+        // land in a drop zone can never resize a window.
+        if windowMoving && overlayPanel.isVisible, let zone = currentZone {
+            switch zone {
+            case .left:
                 WindowResizer.leftSide()
-            } else if mouseIsOnRight(mouseLocation, myScreenFrame) {
+            case .right:
                 WindowResizer.rightSide()
-            } else if mouseIsOnFullScreen(mouseLocation, myScreenFrame) {
+            case .fullScreen:
                 WindowResizer.fullScreen()
             }
         }
-        overlayPanel.setIsVisible(false)
+        hideOverlay()
+        currentZone = nil
+        currentZoneScreen = nil
         mouseDown = false
         windowMoving = false
     }
@@ -113,31 +120,44 @@ class WindowObserver: NSObject {
     private func handleMouseDragged(_ incomingEvent: NSEvent) {
 
         let mouseLocation = incomingEvent.locationInWindow
-        if windowMoving {
-            let myScreen = getScreenFromEventLocation(mouseLocation)
-            let myScreenFrame = myScreen?.frame ?? .zero
-            if mouseIsOnLeft(mouseLocation, myScreenFrame) {
-                if !overlayPanel.isVisible || overlayPanel.screen !== myScreen {
-                    let panelSize = NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
-                    overlayPanel.setFrame(panelSize, display: true)
-                    overlayPanel.setIsVisible(true)
-                }
-            } else if mouseIsOnRight(mouseLocation, myScreenFrame) {
-                if !overlayPanel.isVisible || overlayPanel.screen !== myScreen {
-                    let panelSize = NSRect(x: myScreenFrame.origin.x + myScreenFrame.size.width / 2, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
-                    overlayPanel.setFrame(panelSize, display: true)
-                    overlayPanel.setIsVisible(true)
-                }
-            } else if mouseIsOnFullScreen(mouseLocation, myScreenFrame) {
-                if !overlayPanel.isVisible || overlayPanel.screen !== myScreen {
-                    let panelSize = NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width, height: myScreenFrame.size.height)
-                    overlayPanel.setFrame(panelSize, display: true)
-                    overlayPanel.setIsVisible(true)
-                }
-            }
-            else {
-                overlayPanel.setIsVisible(false)
-            }
+        guard windowMoving else { return }
+
+        let myScreen = getScreenFromEventLocation(mouseLocation)
+        let myScreenFrame = myScreen?.frame ?? .zero
+        let zone = dropZone(at: mouseLocation, in: myScreenFrame)
+
+        // Still in the same zone: the overlay is showing or about to.
+        if zone == currentZone && myScreen === currentZoneScreen { return }
+
+        hideOverlay()
+        currentZone = zone
+        currentZoneScreen = myScreen
+        guard let zone else { return }
+
+        // Wait before showing the overlay, so brief passes through a zone are ignored.
+        let panelSize = overlayFrame(for: zone, in: myScreenFrame)
+        let timer = Timer(timeInterval: WindowObserver.overlayDelay, repeats: false) { [weak self] _ in
+            self?.overlayPanel.setFrame(panelSize, display: true)
+            self?.overlayPanel.setIsVisible(true)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        overlayTimer = timer
+    }
+
+    private func hideOverlay() {
+        overlayTimer?.invalidate()
+        overlayTimer = nil
+        overlayPanel.setIsVisible(false)
+    }
+
+    private func overlayFrame(for zone: DropZone, in myScreenFrame: CGRect) -> NSRect {
+        switch zone {
+        case .left:
+            return NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
+        case .right:
+            return NSRect(x: myScreenFrame.origin.x + myScreenFrame.size.width / 2, y: myScreenFrame.origin.y, width: myScreenFrame.size.width / 2, height: myScreenFrame.size.height)
+        case .fullScreen:
+            return NSRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: myScreenFrame.size.width, height: myScreenFrame.size.height)
         }
     }
 
@@ -153,6 +173,21 @@ class WindowObserver: NSObject {
             windowMoving = false
         }
     }
+}
+
+private enum DropZone {
+    case left, right, fullScreen
+}
+
+private func dropZone(at mouseLocation: NSPoint, in myScreenFrame: CGRect) -> DropZone? {
+    if mouseIsOnLeft(mouseLocation, myScreenFrame) {
+        return .left
+    } else if mouseIsOnRight(mouseLocation, myScreenFrame) {
+        return .right
+    } else if mouseIsOnFullScreen(mouseLocation, myScreenFrame) {
+        return .fullScreen
+    }
+    return nil
 }
 
 private func mouseIsOnLeft(_ mouseLocation: NSPoint, _ myScreenFrame: CGRect) -> Bool {
