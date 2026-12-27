@@ -20,15 +20,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Create status bar
         let statusBar = NSStatusBar.system
         statusItem = statusBar.statusItem(withLength: NSStatusItem.squareLength)
-        let imagePath = Bundle.main.path(forResource: "AppIcon", ofType: "icns")
-
-        let myImage = imagePath.flatMap { NSImage(byReferencingFile: $0) }
-        // Use template rendering to allow for proper dark mode icon
-        // myImage?.isTemplate = true
-        // statusItem.image = myImage
+        // A template image: macOS draws it black or white to match the menu bar.
+        let myImage = NSImage(named: "MenuBarIcon")
+        myImage?.isTemplate = true
         let myButton = statusItem.button
         myButton?.image = myImage
-        myButton?.imageScaling = .scaleProportionallyUpOrDown
+        // Keep the icon at its drawn size (18 points) instead of stretching it to the button.
+        myButton?.imageScaling = .scaleProportionallyDown
         //Create menu
         statusItem.menu = createStatusBarMenu()
 
