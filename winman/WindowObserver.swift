@@ -19,7 +19,7 @@ class WindowObserver: NSObject {
     private var mouseDown = false
 
     // How long the cursor must stay in a drop zone before the overlay appears.
-    private static let overlayDelay: TimeInterval = 0.25
+    private static let overlayDelay: TimeInterval = 0.15
     private var overlayTimer: Timer?
     private var currentZone: DropZone?
     private var currentZoneScreen: NSScreen?
