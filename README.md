@@ -13,6 +13,6 @@ The drop areas are much larger, so they're easier to hit. That makes a big diffe
 No. macOS tiling keeps working as usual.
 
 # Install
-Download `winman.app.zip` from [Releases](https://github.com/jmpridgen/winman/releases), unzip it, and move winman to Applications. Requires macOS 12 or later.
+Download `winman.dmg` from [Releases](https://github.com/jmpridgen/winman/releases), open it, and drag winman to Applications. Requires macOS 12 or later.
 
 When winman asks for permission, allow it in System Settings → Privacy & Security.
