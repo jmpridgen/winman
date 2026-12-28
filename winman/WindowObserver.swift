@@ -24,6 +24,15 @@ class WindowObserver: NSObject {
     private var currentZone: DropZone?
     private var currentZoneScreen: NSScreen?
 
+    // If a drag goes this long without the overlay appearing, show where the
+    // drop zones are on every screen until the mouse is released.
+    private static let hintDelay: TimeInterval = 1
+    // Whether the hints fade out while the blue overlay shows.
+    private static let hideHintsWhileOverlayShows = true
+    private let hints = DropZoneHints()
+    private var hintTimer: Timer?
+    private var overlayShownThisDrag = false
+
     override init() {
         super.init()
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { incomingEvent in
@@ -115,6 +124,10 @@ class WindowObserver: NSObject {
             }
         }
         hideOverlay()
+        hints.hide()
+        hintTimer?.invalidate()
+        hintTimer = nil
+        overlayShownThisDrag = false
         currentZone = nil
         currentZoneScreen = nil
         mouseDown = false
@@ -125,6 +138,7 @@ class WindowObserver: NSObject {
 
         let mouseLocation = incomingEvent.locationInWindow
         guard windowMoving else { return }
+        startHintTimerIfNeeded()
 
         let myScreen = getScreenFromEventLocation(mouseLocation)
         let myScreenFrame = myScreen?.frame ?? .zero
@@ -143,7 +157,12 @@ class WindowObserver: NSObject {
         let menuBarHeight = myScreen.map { $0.frame.maxY - $0.visibleFrame.maxY } ?? 0
         let panelSize = overlayFrame(for: zone, in: myScreenFrame, menuBarHeight: menuBarHeight)
         let timer = Timer(timeInterval: WindowObserver.overlayDelay, repeats: false) { [weak self] _ in
-            guard let overlayPanel = self?.overlayPanel else { return }
+            guard let self else { return }
+            self.overlayShownThisDrag = true
+            if WindowObserver.hideHintsWhileOverlayShows {
+                self.hints.setHidden(true)
+            }
+            let overlayPanel = self.overlayPanel
             overlayPanel.setFrame(panelSize, display: true)
             // Fade in rather than appearing all at once.
             overlayPanel.alphaValue = 0
@@ -161,6 +180,20 @@ class WindowObserver: NSObject {
         overlayTimer?.invalidate()
         overlayTimer = nil
         overlayPanel.setIsVisible(false)
+        hints.setHidden(false)
+    }
+
+    // Starts the hint timer once per drag. The timer stays set after it fires,
+    // so it doesn't start again until the mouse is released.
+    private func startHintTimerIfNeeded() {
+        guard hintTimer == nil else { return }
+        let timer = Timer(timeInterval: WindowObserver.hintDelay, repeats: false) { [weak self] _ in
+            guard let self, self.windowMoving, !self.overlayShownThisDrag else { return }
+            // Just below the overlay, so the blue overlay always draws on top.
+            self.hints.show(level: NSWindow.Level(rawValue: self.overlayPanel.level.rawValue - 1))
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        hintTimer = timer
     }
 
     private func overlayFrame(for zone: DropZone, in myScreenFrame: CGRect, menuBarHeight: CGFloat) -> NSRect {
@@ -255,6 +288,11 @@ private enum DropZone {
     case left, right, fullScreen
 }
 
+// Drop zone sizes: the left and right zones are strips this wide along each
+// screen edge, and the full screen zone is a box this deep, centered at the top.
+let dropZoneDepth: CGFloat = 100
+let fullScreenZoneWidth: CGFloat = 200
+
 private func dropZone(at mouseLocation: NSPoint, in myScreenFrame: CGRect) -> DropZone? {
     if mouseIsOnLeft(mouseLocation, myScreenFrame) {
         return .left
@@ -267,17 +305,17 @@ private func dropZone(at mouseLocation: NSPoint, in myScreenFrame: CGRect) -> Dr
 }
 
 private func mouseIsOnLeft(_ mouseLocation: NSPoint, _ myScreenFrame: CGRect) -> Bool {
-    let rectangleToCheck = CGRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: 100, height: myScreenFrame.size.height)
+    let rectangleToCheck = CGRect(x: myScreenFrame.origin.x, y: myScreenFrame.origin.y, width: dropZoneDepth, height: myScreenFrame.size.height)
     return rectangleToCheck.contains(mouseLocation)
 }
 
 private func mouseIsOnRight(_ mouseLocation: NSPoint, _ myScreenFrame: CGRect) -> Bool {
-    let rectangleToCheck = CGRect(x: myScreenFrame.origin.x + myScreenFrame.size.width - 100, y: myScreenFrame.origin.y, width: 100, height: myScreenFrame.size.height)
+    let rectangleToCheck = CGRect(x: myScreenFrame.origin.x + myScreenFrame.size.width - dropZoneDepth, y: myScreenFrame.origin.y, width: dropZoneDepth, height: myScreenFrame.size.height)
     return rectangleToCheck.contains(mouseLocation)
 }
 
 private func mouseIsOnFullScreen(_ mouseLocation: NSPoint, _ myScreenFrame: CGRect) -> Bool {
-    let rectangleToCheck = CGRect(x: myScreenFrame.origin.x + myScreenFrame.size.width / 2 - 100, y: myScreenFrame.origin.y + myScreenFrame.size.height - 100, width: 200, height: 100)
+    let rectangleToCheck = CGRect(x: myScreenFrame.origin.x + myScreenFrame.size.width / 2 - fullScreenZoneWidth / 2, y: myScreenFrame.origin.y + myScreenFrame.size.height - dropZoneDepth, width: fullScreenZoneWidth, height: dropZoneDepth)
     return rectangleToCheck.contains(mouseLocation)
 }
 

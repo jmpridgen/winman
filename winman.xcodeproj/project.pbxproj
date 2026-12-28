@@ -16,6 +16,7 @@
 		50C0B1D02F00000000000014 /* WelcomeWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C0B1D02F00000000000013 /* WelcomeWindow.swift */; };
 		50C0B1D02F00000000000016 /* welcome.gif in Resources */ = {isa = PBXBuildFile; fileRef = 50C0B1D02F00000000000015 /* welcome.gif */; };
 		50C0B1D02F00000000000018 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 50C0B1D02F00000000000017 /* AppIcon.icon */; };
+		50C0B1D02F0000000000001A /* DropZoneHints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C0B1D02F00000000000019 /* DropZoneHints.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -30,6 +31,7 @@
 		50C0B1D02F00000000000013 /* WelcomeWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeWindow.swift; sourceTree = "<group>"; };
 		50C0B1D02F00000000000015 /* welcome.gif */ = {isa = PBXFileReference; lastKnownFileType = image.gif; path = welcome.gif; sourceTree = "<group>"; };
 		50C0B1D02F00000000000017 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		50C0B1D02F00000000000019 /* DropZoneHints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropZoneHints.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -71,6 +73,7 @@
 				50C0B1D02F00000000000013 /* WelcomeWindow.swift */,
 				50C0B1D02F00000000000015 /* welcome.gif */,
 				50C0B1D02F00000000000017 /* AppIcon.icon */,
+				50C0B1D02F00000000000019 /* DropZoneHints.swift */,
 				507A71DD1FE85B76001723A8 /* Assets.xcassets */,
 			);
 			path = winman;
@@ -175,6 +178,7 @@
 				508725301FE091E1004EC61F /* main.swift in Sources */,
 				508725281FE091E1004EC61F /* AppDelegate.swift in Sources */,
 				507A71DB1FE8429C001723A8 /* WindowResizer.swift in Sources */,
+				50C0B1D02F0000000000001A /* DropZoneHints.swift in Sources */,
 				50C0B1D02F00000000000014 /* WelcomeWindow.swift in Sources */,
 				50C0B1D02F00000000000012 /* UpdateChecker.swift in Sources */,
 				507A71D81FE83E8F001723A8 /* WindowObserver.swift in Sources */,
