@@ -203,7 +203,7 @@ class WindowObserver: NSObject {
 // winman's blue, with a thin border. Liquid Glass on macOS 26 and later,
 // a blue gradient on older versions.
 private let overlayBlue = NSColor(red: 52.0/255, green: 152.0/255, blue: 219.0/255, alpha: 1.0)
-private let overlayInset: CGFloat = 6
+private let overlayInset: CGFloat = 0
 private let overlayCornerRadius: CGFloat = 22
 
 private func makeOverlayView() -> NSView {
