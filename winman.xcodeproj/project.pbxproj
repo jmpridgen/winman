@@ -12,6 +12,7 @@
 		507A71DE1FE85B76001723A8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 507A71DD1FE85B76001723A8 /* Assets.xcassets */; };
 		508725281FE091E1004EC61F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 508725271FE091E1004EC61F /* AppDelegate.swift */; };
 		508725301FE091E1004EC61F /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5087252F1FE091E1004EC61F /* main.swift */; };
+		50C0B1D02F00000000000018 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 50C0B1D02F00000000000017 /* AppIcon.icon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +23,7 @@
 		508725271FE091E1004EC61F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		5087252E1FE091E1004EC61F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5087252F1FE091E1004EC61F /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		50C0B1D02F00000000000017 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -59,6 +61,7 @@
 				5087252F1FE091E1004EC61F /* main.swift */,
 				507A71D71FE83E8F001723A8 /* WindowObserver.swift */,
 				507A71DA1FE8429C001723A8 /* WindowResizer.swift */,
+				50C0B1D02F00000000000017 /* AppIcon.icon */,
 				507A71DD1FE85B76001723A8 /* Assets.xcassets */,
 			);
 			path = winman;
@@ -125,6 +128,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				507A71DE1FE85B76001723A8 /* Assets.xcassets in Resources */,
+				50C0B1D02F00000000000018 /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
